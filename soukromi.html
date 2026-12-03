@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="cs">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Zásady ochrany soukromí – Cenové nabídky 3D tisku</title>
+    <style>
+      body {
+        margin: 0;
+        background: #ffffff;
+        color: #17181a;
+        font: 16px/1.6 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      }
+      header {
+        background: #17181a;
+        color: #f3f3f0;
+        padding: 16px max(5vw, 16px);
+      }
+      header b {
+        color: #ff5a1f;
+        margin-right: 8px;
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 24px max(5vw, 16px) 64px;
+      }
+      h1 {
+        font-size: 30px;
+        line-height: 1.15;
+        margin: 0 0 6px;
+      }
+      h2 {
+        font-size: 20px;
+        margin: 28px 0 6px;
+      }
+      .muted {
+        color: #62646a;
+      }
+      a {
+        color: #c8410f;
+      }
+    </style>
+  </head>
+  <body>
+    <header><b>[3D]</b>Cenové nabídky 3D tisku</header>
+
+    <main>
+      <h1>Zásady ochrany soukromí</h1>
+      <p class="muted">Platné od 3. 12. 2026</p>
+
+      <h2>O aplikaci</h2>
+      <p>
+        Aplikace „Cenové nabídky 3D tisku“ (dále jen aplikace) slouží k výpočtu cen a tvorbě cenových nabídek na
+        3D tisk. Provozovatelem je Vaněk Electronics, kontakt:
+        <!-- DOPLŇ svůj kontaktní e-mail -->
+        <a href="mailto:DOPLN-EMAIL@example.com">rovanekm2@seznam.cz</a>.
+      </p>
+
+      <h2>Jaká data aplikace zpracovává</h2>
+      <p>
+        Do aplikace zadáváte údaje o zakázkách (název, zákazník, kontakt na zákazníka, parametry tisku, obrázky),
+        ceník a údaje do hlavičky nabídky (jméno nebo firma, IČO, adresa, kontakt, logo).
+      </p>
+
+      <h2>Kde jsou data uložena</h2>
+      <ul>
+        <li>V úložišti vašeho prohlížeče (IndexedDB) na vašem zařízení.</li>
+        <li>
+          Pokud připojíte Google Drive, také ve složce „Cenové nabídky“ na <strong>vašem vlastním</strong> Google
+          Disku.
+        </li>
+      </ul>
+      <p>
+        Aplikace nemá vlastní server ani databázi. Provozovatel nemá k vašim datům žádný přístup, neshromažďuje je,
+        neprodává je a nepředává je třetím stranám. Aplikace nepoužívá analytické ani reklamní nástroje.
+      </p>
+
+      <h2>Přístup ke Google Disku</h2>
+      <p>
+        Aplikace žádá pouze o oprávnění <code>drive.file</code>. Díky tomu vidí a upravuje jen soubory, které sama
+        vytvořila (zakázky, ceník, nastavení a PDF nabídky). K ostatním souborům na vašem Disku přístup nemá.
+        Přihlášení probíhá přímo přes Google. Přístupový token je uložen jen v paměti prohlížeče po dobu
+        používání aplikace.
+      </p>
+      <p>
+        Použití a přenos informací získaných z Google API se řídí
+        <a href="https://developers.google.com/terms/api-services-user-data-policy">
+          zásadami Google API Services User Data Policy</a
+        >, včetně požadavků Limited Use.
+      </p>
+
+      <h2>Služby třetích stran</h2>
+      <p>
+        Při načtení stránky se z cizích serverů stahují písma (Google Fonts), knihovna pro tvorbu PDF (jsDelivr) a
+        přihlašovací knihovna Google. Tyto služby mohou vidět vaši IP adresu jako při běžné návštěvě webu. Samotná
+        stránka je hostována na GitHub Pages.
+      </p>
+
+      <h2>Jak data smazat a odvolat přístup</h2>
+      <ul>
+        <li>V aplikaci lze zakázky mazat jednotlivě, nebo v Configu odpojit Google Drive.</li>
+        <li>Data na Disku smažete odstraněním složky „Cenové nabídky“.</li>
+        <li>Data v zařízení smažete vymazáním dat stránek v nastavení prohlížeče.</li>
+        <li>
+          Přístup aplikace ke Google účtu odvoláte na
+          <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.
+        </li>
+      </ul>
+
+      <h2>Změny zásad</h2>
+      <p>Pokud se zásady změní, aktualizovaná verze bude zveřejněna na této stránce.</p>
+
+      <p><a href="./">← Zpět do aplikace</a></p>
+    </main>
+  </body>
+</html>
