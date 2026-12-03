@@ -1,0 +1,2666 @@
+<!doctype html>
+<html lang="cs">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#17181a" />
+    <title>Cenové nabídky 3D</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Share+Tech+Mono&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* VOICE: dílenský nástroj – věcný, rychlý, čitelný na mobilu i v dílně
+   IDEA: zakázkový list z tiskové dílny; cena roste jako vrstvy výtisku
+   PICTURE: velká živá cena vedle parametrů, náhled nabídky jako papír A4
+   COLOUR and TYPE: grafit + bílá, oranžová „filamentová“ pro akce; Hanken Grotesk
+   LAYOUT: lišta + karty, formulář vlevo, cena vpravo (na mobilu dole + lišta s celkem) */
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#ffffff, #121314);
+        --ink: light-dark(#17181a, #ececea);
+        --mut: light-dark(#62646a, #9a9ca2);
+        --panel: light-dark(#f3f3f0, #1b1c1f);
+        --line: light-dark(#dcdcd7, #2d2f33);
+        --acc: #ff5a1f;
+        --acc-ink: #fff;
+        --bar: #17181a;
+        --bar-ink: #f3f3f0;
+        --ok: light-dark(#1d7a46, #5fd08f);
+        --bad: light-dark(#b3261e, #ff8a80);
+      }
+      :root[data-theme='light'] {
+        color-scheme: light;
+      }
+      :root[data-theme='dark'] {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.5 'Hanken Grotesk',
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        overflow-x: clip;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+      /* ---------- Hlavička ---------- */
+      .top {
+        background: var(--bar);
+        color: var(--bar-ink);
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        align-items: center;
+        gap: 8px 16px;
+        padding: 10px max(4vw, 14px);
+        position: relative;
+        z-index: 20;
+      }
+
+      /* Vlevo: [3D] + název aplikace na dvou řádcích */
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .logo3d {
+        color: var(--acc);
+        font-weight: 700;
+        font-size: 24px;
+        letter-spacing: -0.02em;
+        white-space: nowrap;
+      }
+      .brand-txt {
+        font-weight: 700;
+        font-size: 17px;
+        line-height: 1.15;
+      }
+      .brand-txt small {
+        display: block;
+        font-weight: 500;
+        font-size: 14px;
+        color: #a9abb0;
+      }
+
+      /* Uprostřed: autor + poděkování */
+      .credit {
+        text-align: center;
+        line-height: 1.2;
+      }
+      .credit-name {
+        display: block;
+        font-family: 'Share Tech Mono', 'Consolas', monospace;
+        font-size: 17px;
+        letter-spacing: 0.02em;
+      }
+      .credit small {
+        display: block;
+        font-size: 12px;
+        color: #a9abb0;
+      }
+
+      /* Vpravo: tlačítko Drive + vyskakovací nabídka */
+      .drive {
+        justify-self: end;
+        position: relative;
+      }
+      .pop {
+        position: absolute;
+        right: 0;
+        top: calc(100% + 10px);
+        width: min(360px, calc(100vw - 28px));
+        background: var(--bg);
+        color: var(--ink);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 16px;
+        box-shadow: 0 14px 40px rgba(0, 0, 0, 0.25);
+      }
+      .pop h3 {
+        margin: 0 0 6px;
+        font-size: 17px;
+      }
+      .pop .acts {
+        margin-bottom: 10px;
+      }
+      .pop .link {
+        border: 0;
+        background: none;
+        padding: 6px 0;
+        color: var(--mut);
+        text-decoration: underline;
+        cursor: pointer;
+        font-size: 14px;
+        min-height: 36px;
+      }
+
+      @media (max-width: 700px) {
+        .top {
+          grid-template-columns: minmax(0, 1fr) auto;
+        }
+        .credit {
+          grid-column: 1 / -1;
+          grid-row: 2;
+          border-top: 1px solid #2c2e32;
+          padding-top: 6px;
+        }
+      }
+      .chip {
+        border: 1px solid #3a3c41;
+        background: #222327;
+        color: var(--bar-ink);
+        border-radius: 999px;
+        padding: 8px 14px;
+        min-height: 40px;
+        cursor: pointer;
+        font-size: 14px;
+        white-space: nowrap;
+      }
+      .chip[data-s='ok'] {
+        border-color: #2f7a52;
+      }
+      .chip[data-s='full'],
+      .chip[data-s='err'] {
+        border-color: #b3261e;
+      }
+      .chip[data-s='need'] {
+        border-color: var(--acc);
+      }
+      .tabs {
+        display: flex;
+        gap: 4px;
+        padding: 0 max(4vw, 14px);
+        border-bottom: 1px solid var(--line);
+        overflow-x: auto;
+        position: sticky;
+        top: 0;
+        background: var(--bg);
+        z-index: 5;
+      }
+      .tabs button {
+        border: 0;
+        background: none;
+        padding: 14px 14px 12px;
+        min-height: 48px;
+        cursor: pointer;
+        font-weight: 600;
+        color: var(--mut);
+        border-bottom: 3px solid transparent;
+        white-space: nowrap;
+      }
+      .tabs button.on {
+        color: var(--ink);
+        border-bottom-color: var(--acc);
+      }
+      main {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 20px max(4vw, 14px) 110px;
+      }
+      .tab {
+        display: none;
+      }
+      .tab.on {
+        display: block;
+      }
+      h2 {
+        font-size: 26px;
+        line-height: 1.1;
+        margin: 0 0 6px;
+        letter-spacing: -0.015em;
+      }
+      .lead {
+        color: var(--mut);
+        margin: 0 0 18px;
+        max-width: 70ch;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin: 14px 0 18px;
+      }
+      .num {
+        font-size: clamp(24px, 4vw, 34px);
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        line-height: 1.05;
+        margin-right: auto;
+      }
+      .dirty {
+        font-size: 13px;
+        background: var(--acc);
+        color: var(--acc-ink);
+        padding: 3px 9px;
+        border-radius: 999px;
+      }
+      .btn {
+        border: 1px solid var(--line);
+        background: var(--panel);
+        border-radius: 10px;
+        padding: 10px 16px;
+        min-height: 44px;
+        cursor: pointer;
+        font-weight: 600;
+      }
+      .btn:hover {
+        border-color: var(--mut);
+      }
+      .btn.primary {
+        background: var(--acc);
+        border-color: var(--acc);
+        color: var(--acc-ink);
+      }
+      .btn.danger {
+        color: var(--bad);
+      }
+      .btn:focus-visible,
+      .tabs button:focus-visible,
+      .chip:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      textarea:focus-visible {
+        outline: 3px solid var(--acc);
+        outline-offset: 2px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 380px;
+        gap: 28px;
+        align-items: start;
+      }
+      fieldset {
+        border: 0;
+        border-top: 1px solid var(--line);
+        margin: 0 0 8px;
+        padding: 14px 0 6px;
+      }
+      legend {
+        font-weight: 700;
+        font-size: 15px;
+        padding-right: 10px;
+      }
+      label {
+        display: block;
+        font-size: 14px;
+        color: var(--mut);
+        margin: 0 0 12px;
+      }
+      label > input,
+      label > select,
+      label > textarea {
+        display: block;
+        width: 100%;
+        margin-top: 4px;
+      }
+      input,
+      select,
+      textarea {
+        font-size: 16px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        padding: 10px 12px;
+        min-height: 44px;
+        color: var(--ink);
+      }
+      textarea {
+        min-height: 84px;
+        resize: vertical;
+      }
+      .r2 {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 12px;
+      }
+      .tm {
+        margin: 0 0 12px;
+      }
+      .tm > span {
+        display: block;
+        font-size: 14px;
+        color: var(--mut);
+        margin-bottom: 4px;
+      }
+      .hm {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .hm input {
+        width: 90px;
+        text-align: right;
+      }
+      .hm em {
+        font-style: normal;
+        color: var(--mut);
+        font-size: 14px;
+        margin-right: 8px;
+      }
+      .drop {
+        border: 2px dashed var(--line);
+        border-radius: 12px;
+        padding: 16px;
+        text-align: center;
+        color: var(--mut);
+        font-size: 14px;
+      }
+      .drop.over {
+        border-color: var(--acc);
+        background: var(--panel);
+      }
+      .drop .btn {
+        margin-top: 8px;
+      }
+      .imgs {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+        gap: 10px;
+        margin-top: 12px;
+      }
+      .imgs figure {
+        margin: 0;
+        position: relative;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+        background: #fff;
+        aspect-ratio: 4/3;
+      }
+      .imgs img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        display: block;
+      }
+      .imgs button {
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        border: 0;
+        background: rgba(23, 24, 26, 0.8);
+        color: #fff;
+        cursor: pointer;
+        font-size: 18px;
+        line-height: 1;
+      }
+      .price {
+        position: sticky;
+        top: 64px;
+        background: var(--panel);
+        border-radius: 16px;
+        padding: 20px;
+      }
+      .price h3 {
+        margin: 0;
+        font-size: 14px;
+        color: var(--mut);
+        font-weight: 600;
+      }
+      .total {
+        font-size: clamp(36px, 5vw, 48px);
+        font-weight: 700;
+        letter-spacing: -0.03em;
+        line-height: 1.05;
+        margin: 4px 0 2px;
+        white-space: nowrap;
+      }
+      .perks {
+        color: var(--mut);
+        font-size: 14px;
+        margin-bottom: 14px;
+      }
+      .layers {
+        display: flex;
+        height: 10px;
+        border-radius: 5px;
+        overflow: hidden;
+        background: var(--line);
+        margin-bottom: 14px;
+      }
+      .layers span {
+        display: block;
+        height: 100%;
+      }
+      .rows {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+      }
+      .rows td {
+        padding: 7px 0;
+        border-top: 1px solid var(--line);
+        vertical-align: top;
+      }
+      .rows td:last-child {
+        text-align: right;
+        white-space: nowrap;
+        font-weight: 600;
+        padding-left: 10px;
+      }
+      .rows small {
+        display: block;
+        color: var(--mut);
+      }
+      .dot {
+        display: inline-block;
+        width: 9px;
+        height: 9px;
+        border-radius: 2px;
+        margin-right: 7px;
+      }
+      .sz {
+        font-size: 13px;
+        color: var(--mut);
+        margin-top: 14px;
+        border-top: 1px solid var(--line);
+        padding-top: 12px;
+      }
+      /* Upozornění na změněný ceník + výrazné tlačítko */
+      .warn {
+        margin-top: 12px;
+        padding: 12px;
+        border: 2px solid var(--acc);
+        border-radius: 12px;
+        background: color-mix(in srgb, var(--acc) 12%, transparent);
+        color: var(--ink);
+        font-size: 14px;
+      }
+      .sz .warn .btn {
+        display: block;
+        width: 100%;
+        margin-top: 10px;
+        min-height: 48px;
+        font-size: 16px;
+      }
+      .sz .btn {
+        margin-top: 8px;
+        font-size: 14px;
+        min-height: 40px;
+        padding: 8px 12px;
+      }
+      details.find {
+        background: var(--panel);
+        border-radius: 14px;
+        padding: 4px 16px;
+      }
+      details.find summary {
+        cursor: pointer;
+        padding: 12px 0;
+        font-weight: 700;
+        min-height: 44px;
+      }
+      details.find input {
+        width: 100%;
+        margin-bottom: 10px;
+      }
+      .list {
+        list-style: none;
+        margin: 0 0 12px;
+        padding: 0;
+        max-height: min(420px, 55vh);
+        overflow: auto;
+      }
+      .list li button {
+        width: 100%;
+        text-align: left;
+        border: 0;
+        border-top: 1px solid var(--line);
+        background: none;
+        padding: 10px 4px;
+        cursor: pointer;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        gap: 4px 12px;
+        align-items: baseline;
+      }
+      .list li button:hover {
+        background: var(--bg);
+      }
+      .list b {
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .list .nm {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .list .pr {
+        white-space: nowrap;
+        font-weight: 600;
+      }
+      .list small {
+        grid-column: 2/4;
+        color: var(--mut);
+      }
+      .list .cur {
+        background: var(--bg);
+      }
+      .empty {
+        color: var(--mut);
+        font-size: 14px;
+        padding: 8px 0 14px;
+      }
+      .mbar {
+        display: none;
+      }
+      .item {
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 12px 16px 4px;
+        margin: 0 0 14px;
+      }
+      .item.act {
+        border-color: var(--acc);
+        box-shadow: 0 0 0 1px var(--acc);
+      }
+      .ih {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 10px;
+        flex-wrap: wrap;
+      }
+      .ih b {
+        font-size: 17px;
+        margin-right: auto;
+      }
+      .ih .isum {
+        font-weight: 700;
+        white-space: nowrap;
+        margin-right: 4px;
+      }
+      .ih .x {
+        color: var(--ink);
+      }
+      .sm {
+        min-height: 40px;
+        padding: 6px 12px;
+        font-size: 14px;
+      }
+      .item .drop {
+        margin-bottom: 12px;
+      }
+      .item .imgs {
+        margin: 0 0 12px;
+      }
+      .item .imgs:empty {
+        display: none;
+      }
+      .add {
+        width: 100%;
+        border-style: dashed;
+        margin-bottom: 8px;
+      }
+      .paper + .paper {
+        margin-top: 24px;
+      }
+      .paper h2 {
+        font-size: 21px;
+        margin: 14px 0 2px;
+      }
+      .paper .pt {
+        font-size: 11px;
+        color: #6a6c72;
+        border-bottom: 1px solid #cfd0cc;
+        padding-bottom: 6px;
+      }
+      .paper .sub {
+        color: #6a6c72;
+        margin: 0 0 6px;
+      }
+      .paper .more {
+        color: #6a6c72;
+        font-size: 12px;
+        margin-top: 16px;
+      }
+      .mat {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      .mat th {
+        text-align: left;
+        font-size: 13px;
+        color: var(--mut);
+        font-weight: 600;
+        padding: 6px 6px 6px 0;
+      }
+      .mat td {
+        padding: 4px 6px 4px 0;
+      }
+      .mat input {
+        width: 100%;
+      }
+      .mat td:last-child {
+        width: 48px;
+      }
+      .x {
+        width: 44px;
+        height: 44px;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        background: none;
+        cursor: pointer;
+        color: var(--bad);
+        font-size: 20px;
+      }
+      .card {
+        border-top: 1px solid var(--line);
+        padding: 18px 0;
+        max-width: 760px;
+      }
+      .card h3 {
+        margin: 0 0 4px;
+        font-size: 18px;
+      }
+      .note {
+        font-size: 14px;
+        color: var(--mut);
+        margin: 0 0 12px;
+      }
+      .acts {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .logo {
+        display: flex;
+        gap: 14px;
+        align-items: center;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+      }
+      .logo img {
+        max-height: 64px;
+        max-width: 200px;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 6px;
+      }
+      .pv-acts {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
+        align-items: center;
+      }
+      .paper {
+        background: #fff;
+        color: #17181a;
+        max-width: 820px;
+        margin: 0 auto;
+        padding: clamp(18px, 5vw, 48px);
+        border-radius: 4px;
+        box-shadow:
+          0 1px 2px rgba(0, 0, 0, 0.08),
+          0 12px 40px rgba(0, 0, 0, 0.12);
+        font-size: 14px;
+      }
+      .paper .ph {
+        display: flex;
+        justify-content: space-between;
+        gap: 20px;
+        flex-wrap: wrap;
+        border-bottom: 2px solid #17181a;
+        padding-bottom: 14px;
+      }
+      .paper .ph img {
+        max-height: 70px;
+        max-width: 200px;
+      }
+      .paper .firm {
+        text-align: right;
+        white-space: pre-line;
+        font-size: 13px;
+        color: #45474c;
+      }
+      .paper .firm b {
+        display: block;
+        font-size: 16px;
+        color: #17181a;
+      }
+      .paper h1 {
+        font-size: 28px;
+        margin: 20px 0 2px;
+        letter-spacing: -0.02em;
+      }
+      .paper .meta {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 14px;
+        margin: 14px 0;
+        font-size: 13px;
+      }
+      .paper .meta span {
+        display: block;
+        color: #6a6c72;
+        font-size: 12px;
+      }
+      .paper table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 12px;
+      }
+      .paper th {
+        text-align: left;
+        font-size: 12px;
+        color: #6a6c72;
+        font-weight: 600;
+        border-bottom: 1px solid #cfd0cc;
+        padding: 6px 8px 6px 0;
+      }
+      .paper td {
+        border-bottom: 1px solid #e6e6e2;
+        padding: 8px 8px 8px 0;
+        vertical-align: top;
+      }
+      .paper td:nth-child(n + 2),
+      .paper th:nth-child(n + 2) {
+        text-align: right;
+        white-space: nowrap;
+      }
+      .paper .sum {
+        display: flex;
+        justify-content: flex-end;
+        gap: 24px;
+        align-items: baseline;
+        margin-top: 12px;
+      }
+      .paper .sum b {
+        font-size: 24px;
+      }
+      .paper .pk {
+        text-align: right;
+        color: #6a6c72;
+        font-size: 13px;
+      }
+      .paper .pimgs {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 18px;
+      }
+      .paper .pimgs img {
+        width: 100%;
+        max-height: 260px;
+        object-fit: contain;
+        border: 1px solid #e6e6e2;
+      }
+      .paper .pn {
+        margin-top: 16px;
+        white-space: pre-line;
+      }
+      .paper .pf {
+        margin-top: 24px;
+        border-top: 1px solid #e6e6e2;
+        padding-top: 8px;
+        font-size: 11px;
+        color: #6a6c72;
+        white-space: pre-line;
+      }
+      .toast {
+        position: fixed;
+        left: 50%;
+        bottom: 86px;
+        transform: translateX(-50%) translateY(20px);
+        background: var(--bar);
+        color: var(--bar-ink);
+        padding: 12px 18px;
+        border-radius: 12px;
+        opacity: 0;
+        pointer-events: none;
+        transition: 0.2s;
+        z-index: 20;
+        max-width: 90vw;
+        font-size: 15px;
+      }
+      .toast.on {
+        opacity: 1;
+        transform: translateX(-50%);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .toast {
+          transition: none;
+        }
+      }
+      @media (max-width: 900px) {
+        .grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .price {
+          position: static;
+        }
+        .mbar {
+          display: flex;
+          position: fixed;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          background: var(--bar);
+          color: var(--bar-ink);
+          padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+          align-items: center;
+          gap: 12px;
+          z-index: 10;
+        }
+        .mbar b {
+          font-size: 22px;
+          margin-right: auto;
+          white-space: nowrap;
+        }
+        .mbar small {
+          display: block;
+          font-size: 12px;
+          color: #a9abb0;
+          font-weight: 400;
+        }
+        body:not([data-tab='zakazka']) .mbar {
+          display: none;
+        }
+      }
+      @media (max-width: 600px) {
+        .r2 {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .paper .meta {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .paper .pimgs {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .mat thead {
+          display: none;
+        }
+        .mat tr {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) 110px 48px;
+          gap: 6px;
+          padding: 8px 0;
+          border-top: 1px solid var(--line);
+        }
+        .mat td {
+          padding: 0;
+        }
+        .mat td:nth-child(2) {
+          grid-column: 1/4;
+          grid-row: 2;
+        }
+        .paper td:nth-child(3),
+        .paper th:nth-child(3) {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body data-tab="zakazka">
+    <header class="top">
+      <div class="brand">
+        <span class="logo3d">[3D]</span>
+        <span class="brand-txt">Cenové nabídky<small>3D tisku</small></span>
+      </div>
+
+      <div class="credit">
+        <span class="credit-name">© Vaněk Electronics</span>
+        <small>Inspirováno Excel sheetem by Daniel Franc</small>
+      </div>
+
+      <div class="drive">
+        <button
+          id="chip"
+          class="chip"
+          type="button"
+          data-s="off"
+          aria-haspopup="dialog"
+          aria-expanded="false"
+          aria-controls="drvPop"
+        >
+          Jen v zařízení
+        </button>
+        <div id="drvPop" class="pop" role="dialog" aria-label="Google Drive" hidden>
+          <h3>Google Drive</h3>
+          <p class="note drvNote"></p>
+          <div class="acts">
+            <button class="btn primary" type="button" data-drive="conn">Připojit Google Drive</button>
+            <button class="btn" type="button" data-drive="sync" hidden>Synchronizovat</button>
+            <button class="btn danger" type="button" data-drive="disc" hidden>Odpojit</button>
+          </div>
+          <button class="link" type="button" data-drive="backup">Záloha do souboru a nastavení</button>
+        </div>
+      </div>
+    </header>
+    <nav class="tabs" role="tablist">
+      <button type="button" data-tab="zakazka" class="on">Zakázka</button>
+      <button type="button" data-tab="nahled">Náhled</button>
+      <button type="button" data-tab="cenik">Ceník</button>
+      <button type="button" data-tab="config">Config</button>
+    </nav>
+    <main>
+      <section id="t-zakazka" class="tab on">
+        <details class="find" id="find">
+          <summary>Uložené zakázky <span id="cnt"></span></summary>
+          <input
+            id="q"
+            type="search"
+            placeholder="Hledat číslo, název nebo zákazníka"
+            aria-label="Hledat zakázku"
+          />
+          <ul class="list" id="list"></ul>
+        </details>
+        <div class="bar">
+          <span class="num" id="onum">Nová zakázka</span>
+          <span class="dirty" id="dirty" hidden>neuloženo</span>
+          <button class="btn" id="bNew" type="button">Nová</button>
+          <button class="btn" id="bDup" type="button">Duplikovat</button>
+          <button class="btn danger" id="bDel" type="button">Smazat</button>
+          <button class="btn primary" id="bSave" type="button">Uložit</button>
+        </div>
+        <div class="grid">
+          <form id="f" autocomplete="off">
+            <fieldset>
+              <legend>Zakázka</legend>
+              <label>Název zakázky<input name="nazev" placeholder="např. Držák na kolo" /></label>
+              <div class="r2">
+                <label>Zákazník<input name="zakaznik" /></label>
+                <label>Datum<input type="date" name="datum" /></label>
+              </div>
+              <label>Kontakt na zákazníka<input name="kontakt" placeholder="e-mail, telefon" /></label>
+            </fieldset>
+            <fieldset>
+              <legend>Výtisky</legend>
+              <div id="items"></div>
+              <button class="btn add" type="button" id="bAdd">+ Přidat výtisk</button>
+              <input type="file" id="pick" accept="image/*" multiple hidden />
+            </fieldset>
+            <fieldset>
+              <legend>Poznámka v nabídce</legend>
+              <label>
+                <textarea
+                  name="pozn"
+                  placeholder="např. barva dle dohody, termín dodání 5 dní"
+                  aria-label="Poznámka"
+                ></textarea>
+              </label>
+            </fieldset>
+          </form>
+          <aside class="price" aria-live="polite">
+            <h3>Cena celkem</h3>
+            <div class="total" id="total">0 Kč</div>
+            <div class="perks" id="perks"></div>
+            <div class="layers" id="layers"></div>
+            <table class="rows" id="rows"></table>
+            <div class="sz" id="sz"></div>
+          </aside>
+        </div>
+        <div class="mbar">
+          <b id="mtotal">0 Kč</b><button class="btn primary" id="bSave2" type="button">Uložit</button>
+        </div>
+      </section>
+
+      <section id="t-nahled" class="tab">
+        <div class="pv-acts">
+          <button class="btn primary" id="bPdf" type="button">Stáhnout PDF</button>
+          <button class="btn" id="bPdfDrive" type="button" hidden>Uložit PDF na Drive</button>
+          <span class="note" id="pvNote" style="margin: 0"></span>
+        </div>
+        <div class="paper" id="paper"></div>
+      </section>
+
+      <section id="t-cenik" class="tab">
+        <h2>Ceník</h2>
+        <p class="lead">
+          Sazby a materiály se použijí pro nové zakázky. Uložené zakázky si drží ceny z doby, kdy vznikly.
+          Změny se ukládají automaticky.
+        </p>
+        <div class="card">
+          <h3>Hodinové sazby</h3>
+          <div class="r2" id="rates">
+            <label
+              >Modelování (Kč/h)<input type="number" min="0" step="1" data-k="sazbaModel" inputmode="decimal"
+            /></label>
+            <label
+              >Tisk – stroj (Kč/h)<input
+                type="number"
+                min="0"
+                step="0.1"
+                data-k="sazbaTisk"
+                inputmode="decimal"
+            /></label>
+            <label
+              >Opracování (Kč/h)<input type="number" min="0" step="1" data-k="sazbaOprac" inputmode="decimal"
+            /></label>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Materiály</h3>
+          <p class="note">Název se zobrazí v nabídce, popisek slouží pro tebe (barva, výrobce…).</p>
+          <table class="mat">
+            <thead>
+              <tr>
+                <th>Název</th>
+                <th>Popisek</th>
+                <th>Kč/kg</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="mats"></tbody>
+          </table>
+          <button class="btn" type="button" id="bMat" style="margin-top: 10px">Přidat materiál</button>
+        </div>
+      </section>
+
+      <section id="t-config" class="tab">
+        <h2>Config</h2>
+        <p class="lead">Hlavička a patička tvých nabídek. Změny se ukládají automaticky.</p>
+        <div class="card" id="cfg">
+          <h3>Hlavička nabídky</h3>
+          <div class="logo">
+            <img id="logoImg" alt="Logo" hidden /><button class="btn" type="button" id="bLogo">
+              Nahrát logo</button
+            ><button class="btn danger" type="button" id="bLogoX" hidden>Odebrat logo</button
+            ><input type="file" id="logoPick" accept="image/*" hidden />
+          </div>
+          <label>Jméno / firma<input data-k="firma" /></label>
+          <div class="r2">
+            <label>IČO<input data-k="ico" inputmode="numeric" /></label
+            ><label>Web<input data-k="web" /></label>
+          </div>
+          <div class="r2">
+            <label>Telefon<input data-k="telefon" type="tel" /></label
+            ><label>E-mail<input data-k="email" type="email" /></label>
+          </div>
+          <label>Adresa<textarea data-k="adresa" rows="2"></textarea></label>
+          <div class="r2">
+            <label
+              >Platnost nabídky (dní)<input data-k="platnost" type="number" min="0" inputmode="numeric"
+            /></label>
+          </div>
+          <label
+            >Text v patičce<textarea
+              data-k="paticka"
+              rows="2"
+              placeholder="např. Nejsem plátce DPH. Bankovní spojení…"
+            ></textarea>
+          </label>
+        </div>
+        <div class="card">
+          <h3>Google Drive</h3>
+          <p class="note drvNote"></p>
+          <div class="acts">
+            <button class="btn primary" type="button" data-drive="conn">Připojit Google Drive</button>
+            <button class="btn" type="button" data-drive="sync" hidden>Synchronizovat</button>
+            <button class="btn danger" type="button" data-drive="disc" hidden>Odpojit</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Záloha do souboru</h3>
+          <p class="note">
+            Všechny zakázky, ceník a hlavička v jednom souboru JSON. Obnovení přepíše starší záznamy novějšími
+            ze zálohy.
+          </p>
+          <div class="acts">
+            <button class="btn" type="button" id="bExp">Stáhnout zálohu</button
+            ><button class="btn" type="button" id="bImp">Obnovit ze zálohy</button
+            ><input type="file" id="impPick" accept=".json,application/json" hidden />
+          </div>
+        </div>
+      </section>
+    </main>
+    <div class="toast" id="toast" role="status"></div>
+
+    <script>
+      {
+        /* ====== NASTAVENÍ ======
+   Sem vlož Client ID z Google Cloud Console (OAuth 2.0 Client ID, typ „Web application“).
+   Bez něj aplikace funguje jen lokálně v prohlížeči (+ záloha do souboru). */
+        const CLIENT_ID = '';
+        /* ======================= */
+
+        const APP = 'cenove-nabidky',
+          SCOPE = 'https://www.googleapis.com/auth/drive.file',
+          API = 'https://www.googleapis.com/drive/v3',
+          UP = 'https://www.googleapis.com/upload/drive/v3';
+        const PDFJS = [
+          'https://cdn.jsdelivr.net/npm/pdfmake@0.2.15/build/pdfmake.min.js',
+          'https://cdn.jsdelivr.net/npm/pdfmake@0.2.15/build/vfs_fonts.js',
+        ];
+        const COL = ['#4f6bed', '#ff5a1f', '#2f9e6a', '#b257d6'];
+        const $ = (s) => document.querySelector(s),
+          $$ = (s) => [...document.querySelectorAll(s)];
+        const esc = (v) =>
+          String(v ?? '').replace(
+            /[&<>"']/g,
+            (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+          );
+        const nf = new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 0 }),
+          nf1 = new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 1 });
+        const num = (v) => {
+          const n = parseFloat(String(v ?? '').replace(',', '.'));
+          return isFinite(n) ? n : 0;
+        };
+        const kc = (v) => nf.format(Math.round(num(v))).replace(/\s/g, ' ') + ' Kč';
+        const pad = (n) => String(n).padStart(3, '0');
+        const ymd = (d) =>
+          `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const today = () => ymd(new Date());
+        const pd = (s) => {
+          const [y, m, d] = String(s || today())
+            .split('-')
+            .map(Number);
+          return new Date(y, m - 1, d);
+        };
+        const fmtD = (s) => {
+          const d = pd(s);
+          return `${d.getDate()}. ${d.getMonth() + 1}. ${d.getFullYear()}`;
+        };
+        const addD = (s, n) => {
+          const d = pd(s);
+          d.setDate(d.getDate() + n);
+          return ymd(d);
+        };
+        const fmtMin = (m) => {
+          m = Math.round(num(m));
+          const h = Math.floor(m / 60),
+            r = m % 60;
+          return h && r ? `${h} h ${r} min` : h ? `${h} h` : `${r} min`;
+        };
+        const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        const norm = (s) =>
+          String(s || '')
+            .normalize('NFD')
+            .replace(/[̀-ͯ]/g, '')
+            .toLowerCase();
+        const clone = (o) => JSON.parse(JSON.stringify(o));
+        const onum = (o) => (o.cislo ? `${o.rok}-${pad(o.cislo)}` : '');
+        const fbase = (o) =>
+          `${o.rok}-${pad(o.cislo)}-${String(o.nazev || 'bez-nazvu')
+            .trim()
+            .replace(/[\\/:*?"<>|#%]+/g, '-')
+            .replace(/[\s\-–—]+/g, '-')
+            .replace(/^-|-$/g, '')}`;
+        const strip = (o) => {
+          const c = clone(o);
+          delete c.driveId;
+          delete c.dirty;
+          return c;
+        };
+        let tt;
+        const toast = (t) => {
+          const e = $('#toast');
+          e.textContent = t;
+          e.classList.add('on');
+          clearTimeout(tt);
+          tt = setTimeout(() => e.classList.remove('on'), 3200);
+        };
+
+        /* ---------- úložiště v zařízení (IndexedDB) ---------- */
+        let idb = null;
+        const mem = { kv: new Map(), orders: new Map() };
+        const openDb = () =>
+          new Promise((res) => {
+            try {
+              const r = indexedDB.open(APP, 1);
+              r.onupgradeneeded = () => {
+                r.result.createObjectStore('kv', { keyPath: 'id' });
+                r.result.createObjectStore('orders', { keyPath: 'id' });
+              };
+              r.onsuccess = () => {
+                idb = r.result;
+                res();
+              };
+              r.onerror = () => res();
+            } catch (e) {
+              res();
+            }
+          });
+        const req = (st, mode, fn) =>
+          new Promise((res, rej) => {
+            const t = idb.transaction(st, mode),
+              r = fn(t.objectStore(st));
+            t.oncomplete = () => res(r.result);
+            t.onerror = () => rej(t.error);
+          });
+        const dbGet = (st, id) =>
+          idb ? req(st, 'readonly', (s) => s.get(id)) : Promise.resolve(mem[st].get(id));
+        const dbAll = (st) =>
+          idb ? req(st, 'readonly', (s) => s.getAll()) : Promise.resolve([...mem[st].values()]);
+        const dbPut = (st, o) =>
+          idb
+            ? req(st, 'readwrite', (s) => s.put(clone(o))).catch((e) =>
+                toast('Nepodařilo se uložit do zařízení: ' + e),
+              )
+            : (mem[st].set(o.id, clone(o)), Promise.resolve());
+
+        /* ---------- data ---------- */
+        const defConfig = () => ({
+          id: 'config',
+          firma: '',
+          ico: '',
+          adresa: '',
+          telefon: '',
+          email: '',
+          web: '',
+          logo: '',
+          platnost: 30,
+          paticka: '',
+          updatedAt: 0,
+        });
+        const defCenik = () => ({
+          id: 'cenik',
+          sazbaModel: 400,
+          sazbaTisk: 20,
+          sazbaOprac: 300,
+          updatedAt: 0,
+          materialy: [
+            { id: uid(), nazev: 'PLA', popis: 'ukázka – uprav si', cenaKg: 500 },
+            { id: uid(), nazev: 'PETG', popis: 'ukázka – uprav si', cenaKg: 550 },
+            { id: uid(), nazev: 'ASA', popis: 'ukázka – uprav si', cenaKg: 700 },
+            { id: uid(), nazev: 'TPU', popis: 'ukázka – uprav si', cenaKg: 900 },
+          ],
+        });
+        let config,
+          cenik,
+          meta,
+          cur,
+          dirty = false;
+        const orders = new Map();
+        const matSnap = (m) =>
+          m
+            ? { id: m.id, nazev: m.nazev, popis: m.popis, cenaKg: num(m.cenaKg) }
+            : { id: '', nazev: '', popis: '', cenaKg: 0 };
+        const rates = () => ({
+          model: num(cenik.sazbaModel),
+          tisk: num(cenik.sazbaTisk),
+          oprac: num(cenik.sazbaOprac),
+          datum: today(),
+        });
+        const newItem = (m) => ({
+          id: uid(),
+          nazev: '',
+          ks: 1,
+          material: m ? clone(m) : matSnap(cenik.materialy[0]),
+          modelMin: 0,
+          tiskMin: 0,
+          gramy: 0,
+          opracMin: 0,
+          obrazky: [],
+        });
+        const newOrder = () => ({
+          id: uid(),
+          rok: new Date().getFullYear(),
+          cislo: 0,
+          nazev: '',
+          zakaznik: '',
+          kontakt: '',
+          datum: today(),
+          pozn: '',
+          sazby: rates(),
+          polozky: [newItem()],
+          updatedAt: 0,
+        });
+        function migrate(o) {
+          // starší zakázky s jedním výtiskem → seznam výtisků
+          if (o && !o.deleted && !Array.isArray(o.polozky)) {
+            o.polozky = [
+              {
+                id: uid(),
+                nazev: '',
+                ks: o.ks || 1,
+                material: o.material || matSnap(),
+                modelMin: o.modelMin || 0,
+                tiskMin: o.tiskMin || 0,
+                gramy: o.gramy || 0,
+                opracMin: o.opracMin || 0,
+                obrazky: o.obrazky || [],
+              },
+            ];
+            for (const k of ['ks', 'material', 'modelMin', 'tiskMin', 'gramy', 'opracMin', 'obrazky'])
+              delete o[k];
+          }
+          return o;
+        }
+        const itName = (it, i) => it.nazev || `Výtisk ${i + 1}`;
+        const CAT = ['Modelování', 'Tisk', 'Materiál', 'Opracování'];
+        const live = () =>
+          [...orders.values()].filter((o) => !o.deleted).sort((a, b) => b.rok - a.rok || b.cislo - a.cislo);
+        const nextNum = (rok) =>
+          1 + Math.max(0, ...[...orders.values()].filter((o) => o.rok === rok).map((o) => o.cislo || 0));
+        const saveMeta = () => dbPut('kv', meta);
+
+        function calcItem(it, s) {
+          const ks = Math.max(1, Math.round(num(it.ks))),
+            m = it.material || {};
+          const rows = [
+            {
+              k: 'Modelování',
+              q: fmtMin(it.modelMin),
+              s: kc(s.model) + '/h',
+              v: Math.round((it.modelMin / 60) * num(s.model)),
+              on: it.modelMin > 0,
+            },
+            {
+              k: 'Tisk',
+              q: `${fmtMin(it.tiskMin)} × ${ks} ks`,
+              s: kc(s.tisk) + '/h',
+              v: Math.round((it.tiskMin / 60) * num(s.tisk) * ks),
+              on: it.tiskMin > 0,
+            },
+            {
+              k: 'Materiál' + (m.nazev ? ' – ' + m.nazev : ''),
+              q: `${nf1.format(num(it.gramy))} g × ${ks} ks`,
+              s: kc(m.cenaKg) + '/kg',
+              v: Math.round((num(it.gramy) / 1000) * num(m.cenaKg) * ks),
+              on: num(it.gramy) > 0,
+            },
+            {
+              k: 'Opracování',
+              q: `${fmtMin(it.opracMin)} × ${ks} ks`,
+              s: kc(s.oprac) + '/h',
+              v: Math.round((it.opracMin / 60) * num(s.oprac) * ks),
+              on: it.opracMin > 0,
+            },
+          ];
+          const total = rows.reduce((a, r) => a + r.v, 0);
+          return { ks, rows, total, perKs: total / ks };
+        }
+        function calc(o) {
+          const items = (o.polozky || []).map((it) => calcItem(it, o.sazby)),
+            cat = [0, 0, 0, 0];
+          items.forEach((c) => c.rows.forEach((r, j) => (cat[j] += r.v)));
+          return {
+            items,
+            cat,
+            total: cat.reduce((a, v) => a + v, 0),
+            pcs: items.reduce((a, c) => a + c.ks, 0),
+          };
+        }
+
+        /* ---------- formulář zakázky ---------- */
+        const F = $('#f'),
+          IT = $('#items');
+        let act = 0,
+          pickAt = 0;
+        const hm = (h, m) => Math.max(0, Math.round(num(h) * 60 + num(m)));
+        function matOpts(m) {
+          m = m || {};
+          const ms = cenik.materialy,
+            inList = ms.find((x) => x.id === m.id && num(x.cenaKg) === num(m.cenaKg) && x.nazev === m.nazev);
+          let h = ms
+            .map(
+              (x) =>
+                `<option value="${esc(x.id)}"${inList && x.id === m.id ? ' selected' : ''}>${esc(x.nazev)}${x.popis ? ' – ' + esc(x.popis) : ''} (${esc(kc(x.cenaKg))}/kg)</option>`,
+            )
+            .join('');
+          if (m.id && !inList)
+            h =
+              `<option value="__snap" selected>${esc(m.nazev)} (${esc(kc(m.cenaKg))}/kg – cena ze zakázky)</option>` +
+              h;
+          return h || '<option value="">Nejdřív přidej materiál v Ceníku</option>';
+        }
+        const tmH = (n, lab, min) => {
+          min = Math.round(num(min));
+          return `<div class="tm"><span>${lab}</span><div class="hm"><input type="number" data-f="${n}_h" min="0" inputmode="numeric" value="${Math.floor(min / 60) || ''}" aria-label="${lab} – hodiny"><em>h</em><input type="number" data-f="${n}_m" min="0" max="59" inputmode="numeric" value="${min % 60 || ''}" aria-label="${lab} – minuty"><em>min</em></div></div>`;
+        };
+        const imgsHtml = (it) =>
+          it.obrazky
+            .map(
+              (d, j) =>
+                `<figure><img src="${esc(d)}" alt="Obrázek ${j + 1}"><button type="button" data-a="rmimg" data-j="${j}" aria-label="Odebrat obrázek">×</button></figure>`,
+            )
+            .join('');
+        const itemHtml = (it, i) => `<section class="item${i === act ? ' act' : ''}" data-i="${i}">
+  <div class="ih"><b>Výtisk ${i + 1}</b><span class="isum"></span><button class="btn sm" type="button" data-a="dup">Kopírovat</button><button class="x" type="button" data-a="del" aria-label="Odebrat výtisk">×</button></div>
+  <label>Název výtisku<input data-f="nazev" value="${esc(it.nazev)}" placeholder="např. Horní díl krytu"></label>
+  <div class="r2"><label>Počet kusů<input type="number" data-f="ks" min="1" step="1" inputmode="numeric" value="${esc(it.ks)}"></label><label>Materiál<select data-f="material">${matOpts(it.material)}</select></label></div>
+  ${tmH('model', 'Doba modelování (jednorázově)', it.modelMin)}
+  <div class="r2">${tmH('tisk', 'Doba tisku 1 ks', it.tiskMin)}<label>Gramáž 1 ks (g)<input type="number" data-f="gramy" min="0" step="0.1" inputmode="decimal" value="${num(it.gramy) || ''}"></label></div>
+  ${tmH('oprac', 'Doba opracování 1 ks', it.opracMin)}
+  <div class="drop">Vlož printscreen ze sliceru (Ctrl+V), přetáhni ho sem, nebo<br><button class="btn" type="button" data-a="pick">Vybrat obrázek</button></div>
+  <div class="imgs">${imgsHtml(it)}</div></section>`;
+        const renderItems = () => {
+          if (act >= cur.polozky.length) act = cur.polozky.length - 1;
+          IT.innerHTML = cur.polozky.map(itemHtml).join('');
+        };
+        const refreshSelects = () =>
+          $$('#items .item').forEach(
+            (s, i) => (s.querySelector('select').innerHTML = matOpts(cur.polozky[i].material)),
+          );
+        const setAct = (i) => {
+          act = i;
+          $$('#items .item').forEach((s, j) => s.classList.toggle('act', j === i));
+        };
+        function fill() {
+          for (const k of ['nazev', 'zakaznik', 'kontakt', 'datum', 'pozn']) F[k].value = cur[k] || '';
+          act = 0;
+          renderItems();
+          renderHead();
+          renderPrice();
+        }
+        function read() {
+          for (const k of ['nazev', 'zakaznik', 'kontakt', 'datum', 'pozn']) cur[k] = F[k].value;
+          $$('#items .item').forEach((s, i) => {
+            const it = cur.polozky[i],
+              g = (f) => s.querySelector(`[data-f="${f}"]`).value;
+            it.nazev = g('nazev');
+            it.ks = Math.max(1, Math.round(num(g('ks'))) || 1);
+            it.gramy = Math.max(0, num(g('gramy')));
+            it.modelMin = hm(g('model_h'), g('model_m'));
+            it.tiskMin = hm(g('tisk_h'), g('tisk_m'));
+            it.opracMin = hm(g('oprac_h'), g('oprac_m'));
+            const v = g('material');
+            if (v && v !== '__snap') it.material = matSnap(cenik.materialy.find((x) => x.id === v));
+          });
+        }
+        const setDirty = (d) => {
+          dirty = d;
+          $('#dirty').hidden = !d;
+        };
+        const renderHead = () => {
+          $('#onum').textContent = cur.cislo ? onum(cur) : 'Nová zakázka';
+          $('#bDel').hidden = !cur.cislo;
+        };
+        const vyt = (n) => (n === 1 ? 'výtisk' : n > 1 && n < 5 ? 'výtisky' : 'výtisků');
+        function renderPrice() {
+          const c = calc(cur),
+            n = cur.polozky.length;
+          $('#total').textContent = kc(c.total);
+          $('#mtotal').textContent = kc(c.total);
+          $('#perks').textContent = `${n} ${vyt(n)} · ${c.pcs} ks celkem`;
+          $('#layers').innerHTML = c.total
+            ? c.cat
+                .map((v, j) =>
+                  v
+                    ? `<span style="width:${((v / c.total) * 100).toFixed(2)}%;background:${COL[j]}"></span>`
+                    : '',
+                )
+                .join('')
+            : '';
+          $('#rows').innerHTML = c.total
+            ? cur.polozky
+                .map(
+                  (it, i) =>
+                    `<tr><td>${esc(itName(it, i))}<small>${c.items[i].ks} ks${c.items[i].ks > 1 ? ' · ' + esc(kc(c.items[i].perKs)) + ' / ks' : ''}</small></td><td>${esc(kc(c.items[i].total))}</td></tr>`,
+                )
+                .join('') +
+              c.cat
+                .map((v, j) =>
+                  v
+                    ? `<tr><td><span class="dot" style="background:${COL[j]}"></span>${CAT[j]}</td><td>${esc(kc(v))}</td></tr>`
+                    : '',
+                )
+                .join('')
+            : '<tr><td class="empty">Zadej parametry a cena se spočítá.</td></tr>';
+          $$('#items .isum').forEach((e, i) => (e.textContent = c.items[i] ? kc(c.items[i].total) : ''));
+          const s = cur.sazby;
+          const old = differsFromCenik(cur);
+          $('#sz').innerHTML =
+            `Sazby zakázky: modelování ${esc(kc(s.model))}/h · tisk ${esc(kc(s.tisk))}/h · opracování ${esc(kc(s.oprac))}/h` +
+            (cur.cislo ? `<br>(ceník ke dni ${esc(fmtD(s.datum))})` : '<br>(podle aktuálního ceníku)') +
+            (old
+              ? '<div class="warn"><b>Ceník se od uložení zakázky změnil.</b>' +
+                '<button class="btn primary" type="button" id="bRates">Přepočítat podle aktuálního ceníku</button></div>'
+              : '');
+        }
+        // Je cena materiálu nebo sazba ve výtisku jiná než v aktuálním ceníku?
+        function differsFromCenik(o) {
+          const r = rates();
+          const ratesOld = o.sazby.model !== r.model || o.sazby.tisk !== r.tisk || o.sazby.oprac !== r.oprac;
+          const matsOld = o.polozky.some((it) => {
+            const m = cenik.materialy.find((x) => x.id === it.material.id);
+            return m && num(m.cenaKg) !== num(it.material.cenaKg);
+          });
+          return ratesOld || matsOld;
+        }
+
+        // Převezme aktuální sazby a ceny materiálů z ceníku do zakázky
+        function applyCenik(o) {
+          o.sazby = rates();
+          o.polozky.forEach((it) => {
+            const m = cenik.materialy.find((x) => x.id === it.material.id);
+            if (m) it.material = matSnap(m);
+          });
+        }
+
+        // Nová (zatím neuložená) zakázka vždy používá aktuální ceník
+        function followCenik() {
+          if (cur && !cur.cislo) {
+            applyCenik(cur);
+            refreshSelects();
+            renderPrice();
+          }
+        }
+
+        const changed = () => {
+          read();
+          setDirty(true);
+          renderPrice();
+        };
+        F.addEventListener('input', changed);
+        F.addEventListener('change', changed);
+        F.addEventListener('submit', (e) => e.preventDefault());
+        $('#sz').addEventListener('click', (e) => {
+          if (e.target.id === 'bRates') {
+            read();
+            applyCenik(cur);
+            refreshSelects();
+            setDirty(true);
+            renderPrice();
+            toast('Zakázka přepočítána podle aktuálního ceníku');
+          }
+        });
+        IT.addEventListener('focusin', (e) => {
+          const s = e.target.closest('.item');
+          if (s) setAct(+s.dataset.i);
+        });
+        IT.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-a]'),
+            s = e.target.closest('.item');
+          if (!s) return;
+          const i = +s.dataset.i;
+          setAct(i);
+          if (!b) return;
+          read();
+          const it = cur.polozky[i];
+          if (b.dataset.a === 'pick') {
+            pickAt = i;
+            $('#pick').click();
+            return;
+          }
+          if (b.dataset.a === 'rmimg') it.obrazky.splice(+b.dataset.j, 1);
+          if (b.dataset.a === 'dup') {
+            const c = clone(it);
+            c.id = uid();
+            c.nazev = (it.nazev || itName(it, i)) + ' (kopie)';
+            cur.polozky.splice(i + 1, 0, c);
+            act = i + 1;
+          }
+          if (b.dataset.a === 'del') {
+            const used = it.nazev || it.tiskMin || it.gramy || it.obrazky.length;
+            if (used && !confirm(`Odebrat ${itName(it, i)}?`)) return;
+            cur.polozky.splice(i, 1);
+            if (!cur.polozky.length) cur.polozky.push(newItem());
+            act = Math.max(0, i - 1);
+          }
+          renderItems();
+          setDirty(true);
+          renderPrice();
+        });
+        $('#bAdd').onclick = () => {
+          read();
+          const last = cur.polozky[cur.polozky.length - 1];
+          cur.polozky.push(newItem(last && last.material));
+          act = cur.polozky.length - 1;
+          renderItems();
+          setDirty(true);
+          renderPrice();
+          const s = IT.lastElementChild;
+          s.scrollIntoView({ block: 'center' });
+          s.querySelector('[data-f=nazev]').focus();
+        };
+
+        /* ---------- obrázky ---------- */
+        function shrink(file, max, type, q) {
+          return new Promise((res, rej) => {
+            const img = new Image(),
+              url = URL.createObjectURL(file);
+            img.onload = () => {
+              const k = Math.min(1, max / Math.max(img.width, img.height)),
+                w = Math.round(img.width * k),
+                h = Math.round(img.height * k);
+              const c = document.createElement('canvas');
+              c.width = w;
+              c.height = h;
+              const x = c.getContext('2d');
+              if (type === 'image/jpeg') {
+                x.fillStyle = '#fff';
+                x.fillRect(0, 0, w, h);
+              }
+              x.drawImage(img, 0, 0, w, h);
+              URL.revokeObjectURL(url);
+              res(c.toDataURL(type, q));
+            };
+            img.onerror = () => {
+              URL.revokeObjectURL(url);
+              rej(new Error('obrázek nelze načíst'));
+            };
+            img.src = url;
+          });
+        }
+        async function addImages(files, i) {
+          read();
+          const it = cur.polozky[Math.min(i, cur.polozky.length - 1)];
+          let n = 0;
+          for (const f of files) {
+            if (!f || !f.type.startsWith('image/')) continue;
+            try {
+              it.obrazky.push(await shrink(f, 1600, 'image/jpeg', 0.82));
+              n++;
+            } catch (e) {
+              toast('Obrázek se nepodařilo načíst');
+            }
+          }
+          if (n) {
+            renderItems();
+            setDirty(true);
+            renderPrice();
+            toast(`${n === 1 ? 'Obrázek přidán' : 'Přidáno obrázků: ' + n} k výtisku ${i + 1}`);
+          }
+        }
+        $('#pick').onchange = (e) => {
+          addImages([...e.target.files], pickAt);
+          e.target.value = '';
+        };
+        IT.addEventListener('dragover', (e) => {
+          const d = e.target.closest('.drop');
+          if (d) {
+            e.preventDefault();
+            d.classList.add('over');
+          }
+        });
+        IT.addEventListener('dragleave', (e) => {
+          const d = e.target.closest('.drop');
+          if (d) d.classList.remove('over');
+        });
+        IT.addEventListener('drop', (e) => {
+          const d = e.target.closest('.drop');
+          if (!d) return;
+          e.preventDefault();
+          d.classList.remove('over');
+          const i = +d.closest('.item').dataset.i;
+          setAct(i);
+          addImages([...e.dataTransfer.files], i);
+        });
+        document.addEventListener('paste', (e) => {
+          if (document.body.dataset.tab !== 'zakazka') return;
+          const files = [...(e.clipboardData?.items || [])]
+            .filter((i) => i.kind === 'file' && i.type.startsWith('image/'))
+            .map((i) => i.getAsFile());
+          if (files.length) {
+            e.preventDefault();
+            addImages(files, act);
+          }
+        });
+        /* ---------- seznam zakázek ---------- */
+        function renderList() {
+          const q = norm($('#q').value),
+            all = live();
+          const l = all.filter(
+            (o) =>
+              !q ||
+              norm(
+                `${onum(o)} ${o.nazev} ${o.zakaznik} ${o.kontakt} ${(o.polozky || []).map((p) => p.nazev).join(' ')}`,
+              ).includes(q),
+          );
+          $('#cnt').textContent = `(${all.length})`;
+          $('#list').innerHTML = l.length
+            ? l
+                .map(
+                  (o) =>
+                    `<li><button type="button" data-id="${esc(o.id)}" class="${cur && o.id === cur.id ? 'cur' : ''}"><b>${esc(onum(o))}</b><span class="nm">${esc(o.nazev)}</span><span class="pr">${esc(kc(calc(o).total))}</span><small>${esc(o.zakaznik || 'bez zákazníka')} · ${esc(fmtD(o.datum))}${o.dirty && meta.drive ? ' · neodesláno na Drive' : ''}</small></button></li>`,
+                )
+                .join('')
+            : `<li class="empty">${all.length ? 'Nic nenalezeno.' : 'Zatím žádné uložené zakázky.'}</li>`;
+        }
+        $('#q').addEventListener('input', renderList);
+        const leaveOk = () => !dirty || confirm('Zakázka má neuložené změny. Zahodit je?');
+        $('#list').addEventListener('click', (e) => {
+          const b = e.target.closest('button[data-id]');
+          if (!b || !leaveOk()) return;
+          cur = clone(orders.get(b.dataset.id));
+          setDirty(false);
+          fill();
+          renderList();
+          meta.last = cur.id;
+          saveMeta();
+          scrollTo({ top: 0 });
+        });
+
+        /* ---------- akce zakázky ---------- */
+        async function save() {
+          read();
+          if (!cur.nazev.trim()) {
+            toast('Vyplň název zakázky');
+            F.nazev.focus();
+            return;
+          }
+          if (!cur.cislo) {
+            if (tokenOk()) await sync();
+            cur.rok = pd(cur.datum).getFullYear();
+            cur.cislo = nextNum(cur.rok);
+          }
+          cur.updatedAt = Date.now();
+          cur.dirty = true;
+          orders.set(cur.id, clone(cur));
+          await dbPut('orders', cur);
+          meta.last = cur.id;
+          saveMeta();
+          setDirty(false);
+          renderHead();
+          renderList();
+          toast('Uloženo jako ' + onum(cur));
+          later();
+        }
+        $('#bSave').onclick = save;
+        $('#bSave2').onclick = save;
+        $('#bNew').onclick = () => {
+          if (!leaveOk()) return;
+          cur = newOrder();
+          setDirty(false);
+          fill();
+          renderList();
+          F.nazev.focus();
+        };
+        $('#bDup').onclick = () => {
+          read();
+          const c = clone(cur);
+          Object.assign(c, {
+            id: uid(),
+            cislo: 0,
+            nazev: (cur.nazev || '') + ' (kopie)',
+            datum: today(),
+            updatedAt: 0,
+          });
+          delete c.driveId;
+          delete c.dirty;
+          cur = c;
+          setDirty(true);
+          fill();
+          renderList();
+          toast('Kopie vytvořena – ulož ji');
+        };
+        $('#bDel').onclick = async () => {
+          if (!cur.cislo || !confirm(`Smazat zakázku ${onum(cur)} – ${cur.nazev}?`)) return;
+          const o = orders.get(cur.id),
+            t = {
+              id: cur.id,
+              rok: cur.rok,
+              cislo: cur.cislo,
+              deleted: true,
+              updatedAt: Date.now(),
+              dirty: true,
+              driveId: o && o.driveId,
+            };
+          orders.set(t.id, t);
+          await dbPut('orders', t);
+          toast(`Zakázka ${onum(t)} smazána`);
+          cur = newOrder();
+          setDirty(false);
+          fill();
+          renderList();
+          later();
+        };
+        addEventListener('beforeunload', (e) => {
+          if (dirty) e.preventDefault();
+        });
+
+        /* ---------- karty ---------- */
+        function showTab(t) {
+          document.body.dataset.tab = t;
+          $$('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
+          $$('.tab').forEach((s) => s.classList.toggle('on', s.id === 't-' + t));
+          if (t === 'nahled') {
+            read();
+            renderPaper();
+          }
+          if (meta) {
+            meta.tab = t;
+            saveMeta();
+          }
+        }
+        $('.tabs').addEventListener('click', (e) => {
+          const b = e.target.closest('button[data-tab]');
+          if (b) showTab(b.dataset.tab);
+        });
+
+        /* ---------- náhled a PDF ---------- */
+        const contact = (k) => [k.telefon && 'tel. ' + k.telefon, k.email, k.web].filter(Boolean);
+        function renderPaper() {
+          const o = cur,
+            k = config,
+            c = calc(o),
+            n = o.polozky.length,
+            N = o.cislo ? 'č. ' + onum(o) : '';
+          $('#pvNote').textContent = o.cislo
+            ? dirty
+              ? 'Pozor: náhled obsahuje neuložené změny.'
+              : ''
+            : 'Zakázka zatím není uložená – PDF dostane číslo po uložení.';
+          $('#bPdfDrive').hidden = !driveOn();
+          const tbl = (ci) => {
+            const on = ci.rows.filter((r) => r.on);
+            return `<table><thead><tr><th>Položka</th><th>Množství</th><th>Sazba</th><th>Částka</th></tr></thead><tbody>
+    ${on.map((r) => `<tr><td>${esc(r.k)}</td><td>${esc(r.q)}</td><td>${esc(r.s)}</td><td>${esc(kc(r.v))}</td></tr>`).join('') || '<tr><td colspan="4">Bez položek</td></tr>'}</tbody></table>`;
+          };
+          const imgs = (it) =>
+            it.obrazky.length
+              ? `<div class="pimgs">${it.obrazky.map((d) => `<img src="${esc(d)}" alt="Náhled výrobku">`).join('')}</div>`
+              : '';
+          const foot = k.paticka ? `<div class="pf">${esc(k.paticka)}</div>` : '';
+          let h = `<div class="paper"><div class="ph"><div>${k.logo ? `<img src="${esc(k.logo)}" alt="Logo">` : ''}</div>
+    <div class="firm"><b>${esc(k.firma || 'Tvoje jméno / firma (vyplň v Configu)')}</b>${esc(k.adresa)}${k.ico ? '\nIČO: ' + esc(k.ico) : ''}${contact(k).length ? '\n' + esc(contact(k).join(' · ')) : ''}</div></div>
+    <h1>Cenová nabídka ${esc(N)}</h1>
+    <div class="meta"><div><span>Odběratel</span>${esc(o.zakaznik || '—')}${o.kontakt ? '<br>' + esc(o.kontakt) : ''}</div>
+    <div><span>Datum · platnost do</span>${esc(fmtD(o.datum))}${num(k.platnost) ? ' · ' + esc(fmtD(addD(o.datum, num(k.platnost)))) : ''}</div></div>
+    <div><span style="color:#6a6c72;font-size:12px">Předmět</span><br><b style="font-size:17px">${esc(o.nazev || '—')}</b></div>`;
+          if (n === 1) {
+            const ci = c.items[0];
+            h += `${tbl(ci)}<div class="sum"><span>Celkem</span><b>${esc(kc(c.total))}</b></div>${ci.ks > 1 ? `<div class="pk">${ci.ks} ks · cena za 1 ks: ${esc(kc(ci.perKs))}</div>` : ''}
+      ${o.pozn ? `<div class="pn">${esc(o.pozn)}</div>` : ''}${imgs(o.polozky[0])}${foot}</div>`;
+          } else {
+            h += `<table><thead><tr><th>Výtisk</th><th>Ks</th><th>Za kus</th><th>Celkem</th></tr></thead><tbody>
+      ${o.polozky.map((it, i) => `<tr><td>${esc(itName(it, i))}<br><small style="color:#6a6c72">${esc((it.material && it.material.nazev) || '')}</small></td><td>${c.items[i].ks}</td><td>${esc(kc(c.items[i].perKs))}</td><td>${esc(kc(c.items[i].total))}</td></tr>`).join('')}</tbody></table>
+      <div class="sum"><span>Celkem</span><b>${esc(kc(c.total))}</b></div>${o.pozn ? `<div class="pn">${esc(o.pozn)}</div>` : ''}
+      <div class="more">Podrobný rozpis jednotlivých výtisků je na dalších stranách.</div>${foot}</div>`;
+            o.polozky.forEach((it, i) => {
+              const ci = c.items[i];
+              h += `<div class="paper"><div class="pt">Cenová nabídka ${esc(N)} · výtisk ${i + 1} z ${n}</div><h2>${esc(itName(it, i))}</h2>
+        <p class="sub">${ci.ks} ks · ${esc((it.material && it.material.nazev) || '')}</p>${tbl(ci)}
+        <div class="sum"><span>Mezisoučet</span><b>${esc(kc(ci.total))}</b></div>${ci.ks > 1 ? `<div class="pk">Cena za 1 ks: ${esc(kc(ci.perKs))}</div>` : ''}${imgs(it)}${foot}</div>`;
+            });
+          }
+          $('#paper').innerHTML = h;
+        }
+        let pdfP = null;
+        const loadScript = (src) =>
+          new Promise((res, rej) => {
+            const s = document.createElement('script');
+            s.src = src;
+            s.onload = res;
+            s.onerror = () => rej(new Error('Nelze načíst ' + src));
+            document.head.appendChild(s);
+          });
+        const ensurePdf = () =>
+          pdfP ||
+          (pdfP = loadScript(PDFJS[0])
+            .then(() => loadScript(PDFJS[1]))
+            .catch((e) => {
+              pdfP = null;
+              throw e;
+            }));
+        function pdfDoc(o) {
+          const k = config,
+            c = calc(o),
+            n = o.polozky.length,
+            g = '#6a6c72',
+            N = onum(o);
+          const firm = [
+            { text: k.firma || '', bold: true, fontSize: 13 },
+            k.adresa && { text: k.adresa },
+            k.ico && { text: 'IČO: ' + k.ico },
+            contact(k).length && { text: contact(k).join(' · ') },
+          ].filter(Boolean);
+          const lay = {
+            hLineWidth: (i) => (i === 1 ? 1 : 0.5),
+            vLineWidth: () => 0,
+            hLineColor: () => '#d0d0cc',
+            paddingTop: () => 5,
+            paddingBottom: () => 5,
+            paddingLeft: () => 0,
+            paddingRight: () => 8,
+          };
+          const H = (t, a) => ({ text: t, color: g, alignment: a || 'left' });
+          const R = (t) => ({ text: t, alignment: 'right' });
+          const itemTbl = (ci) => {
+            const on = ci.rows.filter((r) => r.on),
+              body = [
+                [H('Položka'), H('Množství', 'right'), H('Sazba', 'right'), H('Částka', 'right')],
+                ...on.map((r) => [r.k, R(r.q), R(r.s), R(kc(r.v))]),
+              ];
+            if (!on.length) body.push([{ text: 'Bez položek', colSpan: 4 }, '', '', '']);
+            return { table: { headerRows: 1, widths: ['*', 'auto', 'auto', 'auto'], body }, layout: lay };
+          };
+          const sumLine = (lab, v, big) => ({
+            columns: [
+              { text: '' },
+              { text: lab, alignment: 'right', margin: [0, big ? 4 : 2, 12, 0] },
+              { text: kc(v), bold: true, fontSize: big ? 16 : 12, alignment: 'right', width: 'auto' },
+            ],
+            margin: [0, 10, 0, 2],
+          });
+          const perKs = (ci) =>
+            ci.ks > 1
+              ? { text: `${ci.ks} ks · cena za 1 ks: ${kc(ci.perKs)}`, alignment: 'right', color: g }
+              : '';
+          const imgBlock = (it) => {
+            const r = [];
+            for (let i = 0; i < it.obrazky.length; i += 2)
+              r.push({
+                columns: [
+                  { image: it.obrazky[i], fit: [250, 210] },
+                  it.obrazky[i + 1] ? { image: it.obrazky[i + 1], fit: [250, 210] } : { text: '' },
+                ],
+                columnGap: 15,
+                margin: [0, 0, 0, 10],
+              });
+            return r.length
+              ? { stack: [{ text: 'Náhled výrobku', color: g, fontSize: 8, margin: [0, 18, 0, 6] }, ...r] }
+              : '';
+          };
+          const pozn = o.pozn ? { text: o.pozn, margin: [0, 14, 0, 0] } : '';
+          const content = [
+            {
+              columns: [
+                k.logo ? { image: k.logo, fit: [150, 60] } : { text: '' },
+                { stack: firm, alignment: 'right', fontSize: 9, color: '#45474c' },
+              ],
+            },
+            {
+              canvas: [{ type: 'line', x1: 0, y1: 8, x2: 515, y2: 8, lineWidth: 1.5 }],
+              margin: [0, 0, 0, 14],
+            },
+            { text: 'Cenová nabídka č. ' + N, fontSize: 20, bold: true, margin: [0, 0, 0, 12] },
+            {
+              columns: [
+                { stack: [{ text: 'Odběratel', color: g, fontSize: 8 }, o.zakaznik || '—', o.kontakt || ''] },
+                { stack: [{ text: 'Datum', color: g, fontSize: 8 }, fmtD(o.datum)] },
+                num(k.platnost)
+                  ? {
+                      stack: [
+                        { text: 'Platnost do', color: g, fontSize: 8 },
+                        fmtD(addD(o.datum, num(k.platnost))),
+                      ],
+                    }
+                  : { text: '' },
+              ],
+              margin: [0, 0, 0, 12],
+            },
+            {
+              text: [
+                { text: 'Předmět: ', color: g },
+                { text: o.nazev || '—', bold: true },
+              ],
+              fontSize: 12,
+              margin: [0, 0, 0, 8],
+            },
+          ];
+          if (n === 1)
+            content.push(
+              itemTbl(c.items[0]),
+              sumLine('Celkem', c.total, true),
+              perKs(c.items[0]),
+              pozn,
+              imgBlock(o.polozky[0]),
+            );
+          else {
+            content.push(
+              {
+                table: {
+                  headerRows: 1,
+                  widths: ['*', 'auto', 'auto', 'auto', 'auto'],
+                  body: [
+                    [
+                      H('Výtisk'),
+                      H('Materiál'),
+                      H('Ks', 'right'),
+                      H('Za kus', 'right'),
+                      H('Celkem', 'right'),
+                    ],
+                    ...o.polozky.map((it, i) => [
+                      itName(it, i),
+                      (it.material && it.material.nazev) || '',
+                      R(String(c.items[i].ks)),
+                      R(kc(c.items[i].perKs)),
+                      R(kc(c.items[i].total)),
+                    ]),
+                  ],
+                },
+                layout: lay,
+              },
+              sumLine('Celkem', c.total, true),
+              pozn,
+              {
+                text: 'Podrobný rozpis jednotlivých výtisků je na dalších stranách.',
+                color: g,
+                fontSize: 9,
+                margin: [0, 14, 0, 0],
+              },
+            );
+            o.polozky.forEach((it, i) => {
+              const ci = c.items[i];
+              content.push({
+                pageBreak: 'before',
+                stack: [
+                  { text: `Cenová nabídka č. ${N} · výtisk ${i + 1} z ${n}`, color: g, fontSize: 8 },
+                  {
+                    canvas: [
+                      { type: 'line', x1: 0, y1: 4, x2: 515, y2: 4, lineWidth: 0.5, lineColor: '#d0d0cc' },
+                    ],
+                  },
+                  { text: itName(it, i), fontSize: 16, bold: true, margin: [0, 10, 0, 2] },
+                  {
+                    text: `${ci.ks} ks · ${(it.material && it.material.nazev) || ''}`,
+                    color: g,
+                    margin: [0, 0, 0, 8],
+                  },
+                  itemTbl(ci),
+                  sumLine('Mezisoučet', ci.total, false),
+                  perKs(ci),
+                  imgBlock(it),
+                ],
+              });
+            });
+          }
+          return {
+            pageSize: 'A4',
+            pageMargins: [40, 40, 40, 50],
+            info: { title: 'Cenová nabídka ' + N },
+            defaultStyle: { font: 'Roboto', fontSize: 10, color: '#17181a', lineHeight: 1.2 },
+            footer: (p, t) => ({
+              columns: [
+                { text: k.paticka || '', fontSize: 8, color: g },
+                { text: `${p} / ${t}`, alignment: 'right', fontSize: 8, color: g, width: 40 },
+              ],
+              margin: [40, 10, 40, 0],
+            }),
+            content,
+          };
+        }
+        async function makePdf() {
+          if (!cur.cislo || dirty) {
+            toast(cur.cislo ? 'Nejdřív ulož změny' : 'Nejdřív zakázku ulož');
+            return null;
+          }
+          toast('Připravuji PDF…');
+          try {
+            await ensurePdf();
+          } catch (e) {
+            toast('PDF knihovnu se nepodařilo načíst – jsi online?');
+            return null;
+          }
+          return pdfMake.createPdf(pdfDoc(cur));
+        }
+        $('#bPdf').onclick = async () => {
+          const p = await makePdf();
+          if (!p) return;
+          p.download(fbase(cur) + '.pdf');
+          if (tokenOk()) p.getBlob((b) => pdfToDrive(b, cur));
+        };
+        $('#bPdfDrive').onclick = async () => {
+          if (!tokenOk()) {
+            connect();
+            return;
+          }
+          const p = await makePdf();
+          if (p) p.getBlob((b) => pdfToDrive(b, cur));
+        };
+
+        /* ---------- ceník ---------- */
+        let ct;
+        const later2 = (fn) => {
+          clearTimeout(ct);
+          ct = setTimeout(fn, 500);
+        };
+        function renderCenik() {
+          $$('#rates input').forEach((i) => (i.value = cenik[i.dataset.k]));
+          $('#mats').innerHTML = cenik.materialy
+            .map(
+              (m, i) =>
+                `<tr><td><input data-i="${i}" data-f="nazev" value="${esc(m.nazev)}" aria-label="Název materiálu"></td><td><input data-i="${i}" data-f="popis" value="${esc(m.popis)}" aria-label="Popisek"></td><td><input data-i="${i}" data-f="cenaKg" type="number" min="0" step="1" inputmode="decimal" value="${esc(m.cenaKg)}" aria-label="Cena za kg"></td><td><button class="x" type="button" data-del="${i}" aria-label="Smazat materiál">×</button></td></tr>`,
+            )
+            .join('');
+        }
+        const cenikChanged = () => {
+          cenik.updatedAt = Date.now();
+          cenik.dirty = true;
+          later2(() => {
+            dbPut('kv', cenik);
+            later();
+          });
+          refreshSelects();
+          followCenik();
+          renderPrice();
+        };
+        $('#rates').addEventListener('input', (e) => {
+          const k = e.target.dataset.k;
+          if (k) {
+            cenik[k] = num(e.target.value);
+            cenikChanged();
+          }
+        });
+        $('#mats').addEventListener('input', (e) => {
+          const { i, f } = e.target.dataset;
+          if (i === undefined) return;
+          cenik.materialy[+i][f] = f === 'cenaKg' ? num(e.target.value) : e.target.value;
+          cenikChanged();
+        });
+        $('#mats').addEventListener('click', (e) => {
+          const i = e.target.dataset.del;
+          if (i === undefined) return;
+          const m = cenik.materialy[+i];
+          if (!confirm(`Smazat materiál ${m.nazev}?`)) return;
+          cenik.materialy.splice(+i, 1);
+          renderCenik();
+          cenikChanged();
+        });
+        $('#bMat').onclick = () => {
+          cenik.materialy.push({ id: uid(), nazev: '', popis: '', cenaKg: 0 });
+          renderCenik();
+          cenikChanged();
+          $$('#mats tr:last-child input')[0].focus();
+        };
+
+        /* ---------- config ---------- */
+        function renderConfig() {
+          $$('#cfg [data-k]').forEach((i) => (i.value = config[i.dataset.k] ?? ''));
+          $('#logoImg').hidden = !config.logo;
+          if (config.logo) $('#logoImg').src = config.logo;
+          $('#bLogoX').hidden = !config.logo;
+        }
+        const cfgChanged = () => {
+          config.updatedAt = Date.now();
+          config.dirty = true;
+          later2(() => {
+            dbPut('kv', config);
+            later();
+          });
+        };
+        $('#cfg').addEventListener('input', (e) => {
+          const k = e.target.dataset.k;
+          if (!k) return;
+          config[k] = k === 'platnost' ? num(e.target.value) : e.target.value;
+          cfgChanged();
+        });
+        $('#bLogo').onclick = () => $('#logoPick').click();
+        $('#logoPick').onchange = async (e) => {
+          const f = e.target.files[0];
+          e.target.value = '';
+          if (!f) return;
+          try {
+            config.logo = await shrink(f, 600, 'image/png');
+            renderConfig();
+            cfgChanged();
+          } catch (x) {
+            toast('Logo se nepodařilo načíst');
+          }
+        };
+        $('#bLogoX').onclick = () => {
+          config.logo = '';
+          renderConfig();
+          cfgChanged();
+        };
+
+        /* ---------- záloha do souboru ---------- */
+        $('#bExp').onclick = () => {
+          const data = {
+            app: APP,
+            verze: 1,
+            exportovano: new Date().toISOString(),
+            config: strip(config),
+            cenik: strip(cenik),
+            zakazky: live().map(strip),
+          };
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+          a.download = `zaloha-cenove-nabidky-${today()}.json`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        };
+        $('#bImp').onclick = () => $('#impPick').click();
+        $('#impPick').onchange = async (e) => {
+          const f = e.target.files[0];
+          e.target.value = '';
+          if (!f) return;
+          let d;
+          try {
+            d = JSON.parse(await f.text());
+          } catch (x) {
+            toast('Soubor není platná záloha');
+            return;
+          }
+          if (d.app !== APP) {
+            toast('Soubor není záloha této aplikace');
+            return;
+          }
+          if (
+            !confirm(
+              `Obnovit ze zálohy z ${fmtD(ymd(new Date(d.exportovano)))}? (${(d.zakazky || []).length} zakázek)`,
+            )
+          )
+            return;
+          let n = 0;
+          const now = Date.now();
+          for (const o of (d.zakazky || []).map(migrate)) {
+            const l = orders.get(o.id);
+            if (!l || (o.updatedAt || 0) > (l.updatedAt || 0)) {
+              o.dirty = true;
+              o.updatedAt = Math.max(o.updatedAt || 0, 1);
+              if (l) o.driveId = l.driveId;
+              orders.set(o.id, o);
+              await dbPut('orders', o);
+              n++;
+            }
+          }
+          if (d.config && (d.config.updatedAt || 0) >= (config.updatedAt || 0)) {
+            config = { ...defConfig(), ...d.config, id: 'config', updatedAt: now, dirty: true };
+            await dbPut('kv', config);
+          }
+          if (d.cenik && (d.cenik.updatedAt || 0) >= (cenik.updatedAt || 0)) {
+            cenik = { ...d.cenik, id: 'cenik', updatedAt: now, dirty: true };
+            await dbPut('kv', cenik);
+          }
+          renderConfig();
+          renderCenik();
+          refreshSelects();
+          renderList();
+          toast(`Obnoveno zakázek: ${n}`);
+          later();
+        };
+
+        /* ---------- Google Drive ---------- */
+        const driveAvail = !!CLIENT_ID && location.protocol.startsWith('http');
+        let tc = null,
+          token = null,
+          tokenExp = 0,
+          syncing = false,
+          again = false,
+          st;
+        const tokenOk = () => !!token && Date.now() < tokenExp;
+        const driveOn = () => driveAvail && meta && meta.drive;
+        const pending = () =>
+          [...orders.values()].filter((o) => o.dirty).length + (config.dirty ? 1 : 0) + (cenik.dirty ? 1 : 0);
+        function setDrive(s, t) {
+          const c = $('#chip');
+          c.dataset.s = s;
+          const p = pending();
+          const txt = {
+            off: 'Jen v zařízení',
+            need: meta.drive ? 'Drive: klikni pro synchronizaci' : 'Připojit Google Drive',
+            busy: 'Synchronizuji…',
+            ok:
+              'Drive ✓ ' +
+              (meta.lastSync
+                ? new Date(meta.lastSync).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })
+                : ''),
+            full: 'Disk Google je plný',
+            err: 'Chyba synchronizace',
+          }[s];
+          c.textContent = txt + (p && s !== 'off' && s !== 'busy' && meta.drive ? ` · ${p} neodesláno` : '');
+          c.title = t || '';
+          const note = !CLIENT_ID
+            ? 'Synchronizace není nastavená: v souboru chybí Google Client ID. Data se ukládají jen v tomto prohlížeči – zálohuj je do souboru.'
+            : !driveAvail
+              ? 'Aplikace je otevřená ze souboru. Google Drive funguje jen ve webové verzi (např. na GitHub Pages). Data se teď ukládají jen v tomto prohlížeči.'
+              : meta.drive
+                ? `Zakázky, ceník a hlavička se ukládají do složky „Cenové nabídky“ na tvém Google Drivu. ${s === 'full' ? 'Disk je plný – data zůstávají v zařízení a odešlou se, až se uvolní místo.' : s === 'err' ? 'Poslední synchronizace selhala: ' + (t || '') : ''}`
+                : 'Po připojení se vše ukládá i do tvého Google Drivu. Aplikace vidí jen soubory, které sama vytvořila.';
+
+          // Text a tlačítka jsou v nabídce v hlavičce i v kartě Config
+          $$('.drvNote').forEach((e) => (e.textContent = note));
+          $$('[data-drive=conn]').forEach((b) => {
+            b.hidden = !driveAvail || (meta.drive && tokenOk());
+            b.textContent = meta.drive ? 'Přihlásit znovu' : 'Připojit Google Drive';
+          });
+          $$('[data-drive=sync]').forEach((b) => (b.hidden = !meta.drive || !tokenOk()));
+          $$('[data-drive=disc]').forEach((b) => (b.hidden = !meta.drive));
+        }
+        function initGis() {
+          if (!driveAvail) return;
+          loadScript('https://accounts.google.com/gsi/client')
+            .then(() => {
+              tc = google.accounts.oauth2.initTokenClient({
+                client_id: CLIENT_ID,
+                scope: SCOPE,
+                callback: (r) => {
+                  if (r.error) {
+                    setDrive('need');
+                    toast('Přihlášení se nezdařilo');
+                    return;
+                  }
+                  token = r.access_token;
+                  tokenExp = Date.now() + (num(r.expires_in) - 120) * 1000;
+                  meta.drive = true;
+                  saveMeta();
+                  sync();
+                },
+                error_callback: (e) => {
+                  setDrive('need');
+                  toast(
+                    e && e.type === 'popup_failed_to_open'
+                      ? 'Prohlížeč zablokoval přihlašovací okno – povol vyskakovací okna'
+                      : 'Přihlášení zrušeno',
+                  );
+                },
+              });
+            })
+            .catch(() => setDrive('err', 'Nelze načíst přihlášení Google (offline?)'));
+        }
+        function connect() {
+          if (!driveAvail) {
+            showTab('config');
+            return;
+          }
+          if (!tc) {
+            toast('Načítám přihlášení Google, zkus to za chvíli');
+            return;
+          }
+          tc.requestAccessToken({ prompt: meta.drive ? '' : 'consent' });
+        }
+        // ----- Vyskakovací nabídka Google Drive v hlavičce -----
+        const pop = $('#drvPop');
+        const chip = $('#chip');
+
+        function togglePop(open = pop.hidden) {
+          pop.hidden = !open;
+          chip.setAttribute('aria-expanded', String(open));
+        }
+
+        chip.onclick = (e) => {
+          e.stopPropagation();
+          togglePop();
+        };
+
+        // Zavření kliknutím mimo nabídku nebo klávesou Esc
+        document.addEventListener('click', (e) => {
+          if (!pop.hidden && !pop.contains(e.target)) togglePop(false);
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && !pop.hidden) {
+            togglePop(false);
+            chip.focus();
+          }
+        });
+
+        function disconnect() {
+          if (!confirm('Odpojit Google Drive? Data na Drivu zůstanou, nová se budou ukládat jen v zařízení.'))
+            return;
+          if (token && window.google) google.accounts.oauth2.revoke(token, () => {});
+          token = null;
+          meta.drive = false;
+          saveMeta();
+          setDrive('need');
+        }
+
+        // Tlačítka s data-drive (v nabídce i v Configu)
+        document.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-drive]');
+          if (!b) return;
+          const action = b.dataset.drive;
+          if (action === 'conn') connect();
+          if (action === 'sync') sync();
+          if (action === 'disc') disconnect();
+          if (action === 'backup') {
+            togglePop(false);
+            showTab('config');
+          }
+        });
+        const later = () => {
+          clearTimeout(st);
+          if (!driveOn()) return;
+          setDrive(tokenOk() ? 'busy' : 'need');
+          st = setTimeout(() => (tokenOk() ? sync() : setDrive('need')), 1200);
+        };
+
+        async function api(url, o = {}) {
+          if (!tokenOk()) throw { code: 'auth' };
+          const r = await fetch(url, {
+            ...o,
+            headers: { Authorization: 'Bearer ' + token, ...(o.headers || {}) },
+          });
+          if (r.status === 401) {
+            token = null;
+            throw { code: 'auth' };
+          }
+          if (!r.ok) {
+            const j = await r.json().catch(() => ({})),
+              why = j.error?.errors?.[0]?.reason || '';
+            throw {
+              code: why === 'storageQuotaExceeded' ? 'full' : 'http',
+              status: r.status,
+              msg: j.error?.message || 'HTTP ' + r.status,
+            };
+          }
+          return r.status === 204 ? null : r.json();
+        }
+        async function folder() {
+          const q = encodeURIComponent(
+            `mimeType='application/vnd.google-apps.folder' and appProperties has { key='app' and value='${APP}' } and trashed=false`,
+          );
+          const r = await api(`${API}/files?q=${q}&fields=files(id)&spaces=drive`);
+          if (r.files.length) return r.files[0].id;
+          return (
+            await api(`${API}/files?fields=id`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                name: 'Cenové nabídky',
+                mimeType: 'application/vnd.google-apps.folder',
+                appProperties: { app: APP },
+              }),
+            })
+          ).id;
+        }
+        async function listAll(fid) {
+          let out = [],
+            pt = '';
+          const q = encodeURIComponent(`'${fid}' in parents and trashed=false`);
+          do {
+            const r = await api(
+              `${API}/files?q=${q}&pageSize=1000&fields=nextPageToken,files(id,name,appProperties)${pt ? '&pageToken=' + pt : ''}`,
+            );
+            out = out.concat(r.files);
+            pt = r.nextPageToken;
+          } while (pt);
+          return out;
+        }
+        async function upload(fid, fileId, name, props, blob) {
+          const m = { name, appProperties: { app: APP, ...props } };
+          if (!fileId) m.parents = [fid];
+          const b = 'cnb' + uid(),
+            body = new Blob([
+              `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(m)}\r\n--${b}\r\nContent-Type: ${blob.type || 'application/octet-stream'}\r\n\r\n`,
+              blob,
+              `\r\n--${b}--`,
+            ]);
+          try {
+            return (
+              await api(`${UP}/files${fileId ? '/' + fileId : ''}?uploadType=multipart&fields=id`, {
+                method: fileId ? 'PATCH' : 'POST',
+                headers: { 'Content-Type': 'multipart/related; boundary=' + b },
+                body,
+              })
+            ).id;
+          } catch (e) {
+            if (fileId && e.status === 404) return upload(fid, null, name, props, blob);
+            throw e;
+          }
+        }
+        const upJson = (fid, id, name, props, data) =>
+          upload(fid, id, name, props, new Blob([JSON.stringify(data)], { type: 'application/json' }));
+        const upd = (f) => num(f && f.appProperties && f.appProperties.upd);
+        async function syncOne(kind, local, r, fid) {
+          if (r && upd(r) > (local.updatedAt || 0)) {
+            const d = await api(`${API}/files/${r.id}?alt=media`);
+            d.id = kind;
+            d.dirty = false;
+            await dbPut('kv', d);
+            return d;
+          }
+          if (local.updatedAt && (!r || local.updatedAt > upd(r))) {
+            await upJson(
+              fid,
+              r && r.id,
+              kind + '.json',
+              { kind, key: kind, upd: String(local.updatedAt) },
+              strip(local),
+            );
+          }
+          local.dirty = false;
+          await dbPut('kv', local);
+          return local;
+        }
+        function renumber(o) {
+          if (!live().some((x) => x.id !== o.id && x.rok === o.rok && x.cislo === o.cislo)) return;
+          const old = onum(o);
+          o.cislo = nextNum(o.rok);
+          o.updatedAt = Date.now();
+          if (cur.id === o.id) {
+            cur.cislo = o.cislo;
+            cur.updatedAt = o.updatedAt;
+            renderHead();
+          }
+          toast(`Číslo ${old} už existuje na jiném zařízení – zakázka přečíslována na ${onum(o)}`);
+        }
+        async function sync() {
+          if (!tokenOk()) {
+            setDrive('need');
+            return;
+          }
+          if (syncing) {
+            again = true;
+            return;
+          }
+          syncing = true;
+          setDrive('busy');
+          try {
+            const fid = await folder(),
+              files = await listAll(fid),
+              R = new Map();
+            let rc = null,
+              rk = null;
+            for (const f of files) {
+              const p = f.appProperties || {};
+              if (p.kind === 'config' && (!rc || upd(f) > upd(rc))) rc = f;
+              else if (p.kind === 'cenik' && (!rk || upd(f) > upd(rk))) rk = f;
+              else if (p.kind === 'order' && (!R.has(p.key) || upd(f) > upd(R.get(p.key)))) R.set(p.key, f);
+            }
+            config = await syncOne('config', config, rc, fid);
+            cenik = await syncOne('cenik', cenik, rk, fid);
+            if (!dirty) followCenik();
+            renderConfig();
+            renderCenik();
+            for (const [k, r] of R) {
+              const o = orders.get(k);
+              if (!o || upd(r) > (o.updatedAt || 0)) {
+                let d = await api(`${API}/files/${r.id}?alt=media`);
+                if (d.deleted)
+                  d = { id: d.id, rok: d.rok, cislo: d.cislo, deleted: true, updatedAt: d.updatedAt };
+                migrate(d);
+                d.driveId = r.id;
+                d.dirty = false;
+                orders.set(k, d);
+                await dbPut('orders', d);
+                if (cur.id === k && !dirty) {
+                  cur = d.deleted ? newOrder() : clone(d);
+                  fill();
+                }
+              }
+            }
+            for (const o of [...orders.values()]) {
+              const r = R.get(o.id);
+              if (o.updatedAt && (!r || o.updatedAt > upd(r))) {
+                if (!r && !o.deleted) renumber(o);
+                const name = o.deleted ? `_smazano-${o.rok}-${pad(o.cislo)}.json` : fbase(o) + '.json';
+                o.driveId = await upJson(
+                  fid,
+                  r ? r.id : o.driveId,
+                  name,
+                  { kind: 'order', key: o.id, upd: String(o.updatedAt) },
+                  strip(o),
+                );
+                if (o.deleted) {
+                  const q = encodeURIComponent(
+                    `appProperties has { key='key' and value='${o.id}' } and appProperties has { key='kind' and value='pdf' } and trashed=false`,
+                  );
+                  const p = await api(`${API}/files?q=${q}&fields=files(id)`);
+                  for (const x of p.files)
+                    await api(`${API}/files/${x.id}`, { method: 'DELETE' }).catch(() => {});
+                }
+              }
+              if (o.dirty) {
+                o.dirty = false;
+                await dbPut('orders', o);
+              }
+            }
+            meta.lastSync = Date.now();
+            saveMeta();
+            setDrive('ok');
+          } catch (e) {
+            if (e.code === 'auth') setDrive('need');
+            else if (e.code === 'full') {
+              setDrive('full');
+              toast('Disk Google je plný – data zůstávají uložená v zařízení');
+            } else setDrive('err', e.msg || String(e.message || e));
+          } finally {
+            syncing = false;
+            refreshSelects();
+            renderPrice();
+            renderList();
+            if (again) {
+              again = false;
+              sync();
+            }
+          }
+        }
+        async function pdfToDrive(blob, o) {
+          try {
+            const fid = await folder(),
+              q = encodeURIComponent(
+                `appProperties has { key='key' and value='${o.id}' } and appProperties has { key='kind' and value='pdf' } and trashed=false`,
+              );
+            const ex = (await api(`${API}/files?q=${q}&fields=files(id)`)).files[0];
+            await upload(
+              fid,
+              ex && ex.id,
+              fbase(o) + '.pdf',
+              { kind: 'pdf', key: o.id, upd: String(o.updatedAt) },
+              blob,
+            );
+            toast('PDF uloženo na Google Drive');
+          } catch (e) {
+            if (e.code === 'full') {
+              setDrive('full');
+              toast('Disk Google je plný – PDF se nepodařilo uložit');
+            } else if (e.code === 'auth') {
+              setDrive('need');
+              toast('Přihlášení vypršelo – klikni na Drive nahoře');
+            } else toast('PDF se nepodařilo uložit na Drive');
+          }
+        }
+
+        /* ---------- start ---------- */
+        (async () => {
+          await openDb();
+          config = { ...defConfig(), ...((await dbGet('kv', 'config')) || {}) };
+          cenik = (await dbGet('kv', 'cenik')) || defCenik();
+          meta = (await dbGet('kv', 'meta')) || { id: 'meta', drive: false, tab: 'zakazka' };
+          for (const o of await dbAll('orders')) orders.set(o.id, migrate(o));
+          const last = meta.last && orders.get(meta.last);
+          cur = last && !last.deleted ? clone(last) : newOrder();
+          if (!idb) toast('Prohlížeč nepovolil ukládání – data se ztratí po zavření, zálohuj je');
+          fill();
+          renderList();
+          renderCenik();
+          renderConfig();
+          setDrive(driveAvail ? 'need' : 'off');
+          showTab(meta.tab || 'zakazka');
+          if (live().length) $('#find').open = matchMedia('(min-width:901px)').matches;
+          initGis();
+        })();
+      }
+    </script>
+  </body>
+</html>
